@@ -1,4 +1,4 @@
-# AI Hedge Fund — étude d'une architecture neuro-symbolique pour la décision sous risque
+# AI Hedge Fund — des agents LLM qui peuvent bloquer un modèle de trading, et la mesure de ce qu'ils apportent
 
 Un modèle statistique propose des trades, un comité de LLM locaux a le droit de les bloquer,
 et du code Python déterministe garde seul la main sur l'argent.
