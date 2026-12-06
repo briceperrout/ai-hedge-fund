@@ -1,11 +1,12 @@
-# AI Hedge Fund — des agents LLM qui peuvent bloquer un modèle de trading, et la mesure de ce qu'ils apportent
+# AI Hedge Fund : des agents LLM qui peuvent bloquer un modèle de trading
 
-Un modèle statistique propose des trades, un comité de LLM a le droit de les bloquer, et du code
-Python déterministe garde seul la main sur l'argent.
+Un modèle statistique propose des trades, un comité de LLM peut les bloquer, et seul du code Python
+déterministe touche à l'argent. Reste à savoir si ce comité sert à quelque chose.
 
-Projet de recherche et d'apprentissage : aucun ordre réel, aucune promesse de performance. Conclusion
-provisoire : testé sur huit ans, le signal ne choisit pas mieux que le hasard. L'intérêt est dans la
-méthode : construire un tel système sans qu'il triche, et mesurer ce que les LLM y apportent vraiment.
+C'est un projet de recherche et d'apprentissage. Il ne passe aucun ordre réel et ne promet aucune
+performance. D'ailleurs, sur huit ans de tests, le signal ne choisit pas mieux que le hasard. Ce qui
+m'intéressait, c'est la méthode : construire un tel système sans qu'il triche, puis mesurer ce que les
+LLM apportent vraiment.
 
 ## Architecture
 
@@ -34,15 +35,15 @@ flowchart LR
     A --> J
 ```
 
-Trois règles :
+L'ensemble repose sur trois règles.
 
-1. **Le LLM ne peut que bloquer.** Sa sortie est un `VetoDecision` strict (`extra="forbid"`,
-   validateurs de cohérence). Il ne choisit ni la valeur, ni la taille, ni le stop, et ne peut pas
-   créer un ordre que XGBoost n'a pas émis.
-2. **En cas de doute, on ne trade pas.** Modèle éteint, JSON invalide après trois relances, délai
-   dépassé : veto de sécurité.
-3. **Rien ne regarde le futur.** Variables, cibles, dépêches et leçons sont filtrées par date ; le
-   modèle ne s'entraîne que sur des trades dont l'issue était déjà connue.
+1. Le LLM ne peut que bloquer. Sa sortie est un objet `VetoDecision` strict (`extra="forbid"`, avec
+   des validateurs de cohérence) : il ne choisit ni la valeur, ni la taille, ni le stop, et il ne peut
+   pas créer un ordre que XGBoost n'a pas émis.
+2. Dans le doute, on ne trade pas. Modèle éteint, JSON invalide après trois relances, délai dépassé :
+   le verdict devient un veto de sécurité.
+3. Rien ne regarde le futur. Variables, cibles, dépêches et leçons sont filtrées par date, et le modèle
+   ne s'entraîne que sur des trades dont on connaissait déjà l'issue.
 
 Tout tourne en local : Ollama et LM Studio pour les modèles, Qdrant pour les vecteurs, SQLite pour les prix.
 
@@ -50,25 +51,26 @@ Tout tourne en local : Ollama et LM Studio pour les modèles, Qdrant pour les ve
 
 ### Le signal ne choisit pas mieux que le hasard
 
-Sur 2023 (hors échantillon), le moteur seul fait +1,73 % (Sharpe 1,29, 24 trades) contre +26,7 % pour
-le S&P 500. Ce Sharpe repose sur trop peu de trades : rejoué de 2019 à novembre 2026, le résultat ne tient pas.
+Sur 2023 (hors échantillon), le moteur seul fait +1,73 % (Sharpe de 1,29 sur 24 trades), quand le
+S&P 500 prend +26,7 %. Ce Sharpe flatteur repose sur trop peu de trades. Rejoué de 2019 à novembre
+2026, il ne tient plus.
 
-| 2019 – nov. 2026 | Univers d'origine (10) | Valeurs jamais vues (40) | S&P 500 |
+| De 2019 à nov. 2026 | Univers d'origine (10) | Valeurs jamais vues (40) | S&P 500 |
 |---|---|---|---|
 | Rendement | +2,4 % | +15,5 % | +236 % |
 | Ratio de Sharpe | 0,08 | 0,27 | — |
 | Perte maximale | −21,1 % | −20,2 % | — |
 | Écart entre la valeur désignée et la moyenne du jour | +0,06 % (t = 0,19) | −0,17 % (t = −0,67) | — |
 
-Un taux de réussite élevé ne prouve rien : avec un objectif à 1,5 ATR et un stop à 3 ATR, une entrée au
-hasard gagne une fois sur deux. Les jours de signal, la valeur désignée ne bat pas la moyenne de
-l'univers. Le gain apparent sur les 40 valeurs vient du calendrier : les signaux se concentrent sur
-2020 et 2022, où acheter après une chute rapportait. Les t de Student sont calculés par blocs de dix
-séances, parce que les trades se chevauchent.
+Un taux de réussite élevé ne prouve rien ici. Avec un objectif à 1,5 ATR et un stop à 3 ATR, une
+entrée au hasard gagne déjà une fois sur deux. Or, les jours de signal, la valeur désignée ne fait pas
+mieux que la moyenne de l'univers. Le gain apparent sur les 40 valeurs vient en fait du calendrier :
+les signaux se concentrent sur 2020 et 2022, deux années où acheter après une chute rapportait. (Les t
+de Student sont calculés par blocs de dix séances, parce que les trades se chevauchent.)
 
-### Valeur du veto : une expérience contrôlée
+### Le veto sert-il à quelque chose ?
 
-`run_experiment.py` rejoue la même période avec les mêmes signaux, dans trois bras :
+`run_experiment.py` rejoue la même période avec les mêmes signaux, dans trois configurations :
 
 | Bras | Politique |
 |---|---|
@@ -76,36 +78,39 @@ séances, parce que les trades se chevauchent.
 | B | débat Bull/Bear puis veto du CRO |
 | C | veto tiré au hasard, au même taux que le CRO, répété N fois (témoin) |
 
-Sur 2023, un veto aléatoire à 30 % fait déjà baisser le Sharpe (médiane 0,74 sur 30 tirages,
-intervalle 5 %–95 % de 0,17 à 1,34, contre 1,29 sans veto). Le CRO n'a de valeur que s'il sort du
-haut de cette distribution.
+Sur 2023, un veto aléatoire à 30 % fait déjà baisser le Sharpe : médiane de 0,74 sur 30 tirages
+(entre 0,17 et 1,34 dans 90 % des tirages), contre 1,29 sans veto. Filtrer n'est donc pas gratuit, et le
+CRO n'a de valeur que s'il sort du haut de cette distribution.
 
-**Le bras B n'a pas encore été exécuté avec les modèles prévus** : Llama 3.1 8B et Qwen 2.5 32B
-demandent plus de mémoire que la machine de développement. Un essai de dix jours avec un petit modèle a
-validé la chaîne (5 signaux, 0 JSON rejeté, 1 autopsie), sans rien dire de la qualité des verdicts.
+Pourtant, le bras B n'a pas encore tourné avec les modèles prévus : Llama 3.1 8B et Qwen 2.5 32B
+demandent plus de mémoire que ma machine n'en a. Un essai de dix jours avec un petit modèle a validé la
+chaîne (5 signaux, 0 JSON rejeté, 1 autopsie), sans rien dire de la qualité des verdicts.
 
-Réserve de fond : un LLM entraîné après 2023 « connaît » 2023. La seule mesure sans ce biais est le
-paper-trading en temps réel, avec deux portefeuilles côte à côte, l'un soumis au veto et l'autre non
-(`run_live.py`).
+Il reste aussi un biais qu'aucun backtest ne corrige. Un LLM entraîné après 2023 « connaît » 2023. La
+seule mesure propre, c'est le paper-trading en temps réel, avec deux portefeuilles côte à côte, l'un
+soumis au veto et l'autre non (`run_live.py`).
 
-### Le LLM comme lecteur des dépôts SEC
+### Les LLM comme lecteurs des dépôts SEC
 
-Seconde piste : faire lire aux LLM les 8-K, 10-Q et 10-K, et en tirer onze variables chiffrées pour
-XGBoost (`FilingSignals`, validé par Pydantic, contrôlé contre les données XBRL de la SEC).
-Essai sur six dépôts d'Apple avec un modèle de 3 milliards de paramètres : chiffre d'affaires exact
-3 fois sur 4, BPA 2 sur 4, citations retrouvées à 75 %, 3 minutes par document. L'utilité prédictive
-n'est pas mesurable sous 100 dépôts lus ; ces variables restent désactivées (`ENABLE_FILING_FEATURES=false`).
+Deuxième piste : faire lire aux LLM les 8-K, 10-Q et 10-K, et en tirer onze variables chiffrées pour
+XGBoost (`FilingSignals`, validé par Pydantic et contrôlé contre les données XBRL de la SEC). L'essai
+porte sur six dépôts d'Apple, avec un modèle de 3 milliards de paramètres. Résultat : chiffre
+d'affaires exact 3 fois sur 4, BPA 2 fois sur 4, 75 % des citations retrouvées, 3 minutes par
+document. Impossible en revanche de juger l'utilité prédictive sous 100 dépôts lus, donc ces variables
+restent désactivées (`ENABLE_FILING_FEATURES=false`).
 
 ## Ce que les tests ont attrapé
 
-- **Un P/E faux d'un facteur dix** sur NVDA : prix ajustés des divisions d'actions, BPA non ajustés.
-- **Un plantage silencieux** quand XGBoost s'entraîne après le chargement de PyTorch sur macOS (deux runtimes OpenMP).
-- **« Event loop is closed » au deuxième signal** : `asyncio.run` fermait la boucle des clients HTTP des modèles.
-- **Des relances qui n'avaient jamais lieu** : le SDK levait l'erreur de validation avant le code de relance.
+En faisant réellement tourner le système, quatre défauts sont apparus.
 
-La suite (138 tests, sans réseau ni LLM) couvre le verrou Pydantic, Kelly, l'absence de fuite
-temporelle, le moteur d'exécution et la chaîne de décision. Les tests anti-fuite ont été vérifiés par
-mutation : une moyenne mobile centrée ou une purge retirée les font échouer.
+- Un P/E faux d'un facteur dix sur NVDA : les prix étaient ajustés des divisions d'actions, pas les BPA.
+- Un plantage silencieux quand XGBoost s'entraînait après le chargement de PyTorch sur macOS (deux runtimes OpenMP).
+- Une erreur « Event loop is closed » au deuxième signal : `asyncio.run` fermait la boucle dont dépendaient les clients HTTP des modèles.
+- Des relances qui n'avaient jamais lieu, parce que le SDK levait l'erreur de validation avant le code de relance.
+
+La suite de 138 tests tourne sans réseau ni LLM. Elle couvre le verrou Pydantic, Kelly, l'absence de
+fuite temporelle, le moteur d'exécution et la chaîne de décision. J'ai vérifié les tests anti-fuite par
+mutation : une moyenne mobile centrée ou une purge retirée les font bien échouer.
 
 ## Installation et utilisation
 
@@ -120,13 +125,14 @@ python run_experiment.py                  # les trois bras (modèles requis pour
 python run_robustness.py                  # 2019 à aujourd'hui, deux univers, référence aléatoire
 ```
 
-Comité IA : [Ollama](https://ollama.com) avec `llama3.1:8b`, et [LM Studio](https://lmstudio.ai) avec
-un Qwen 2.5 32B en mode serveur. Qdrant est optionnel (base embarquée sinon). Les autres scripts
-(`run_live.py`, `run_filings_study.py`, `dashboard.py`) affichent leur aide avec `--help`.
+Pour le comité, il faut [Ollama](https://ollama.com) avec `llama3.1:8b` et [LM Studio](https://lmstudio.ai)
+avec un Qwen 2.5 32B en mode serveur. Qdrant est optionnel (une base embarquée prend le relais). Les
+autres scripts (`run_live.py`, `run_filings_study.py`, `dashboard.py`) affichent leur aide avec `--help`.
 
-## Passage au cloud : correspondance avec Azure
+## Et sur Azure ?
 
-Rien n'est déployé sur Azure. Le CRO utilise déjà un client OpenAI : changer d'endpoint suffit pour lui.
+Rien n'est déployé sur Azure pour l'instant. Le CRO passe déjà par un client OpenAI, donc changer
+d'endpoint suffirait pour lui. Voici la correspondance envisagée :
 
 | Brique locale | Équivalent Azure |
 |---|---|
@@ -138,19 +144,19 @@ Rien n'est déployé sur Azure. Le CRO utilise déjà un client OpenAI : changer
 | `.env` | Key Vault + identité managée |
 | Infrastructure | Bicep |
 
-## Limites connues
+## Limites
 
-- **Pas d'avantage de sélection**, sur huit ans et cinquante valeurs.
-- **Probabilités non calibrées** : Kelly suppose des probabilités fiables, celles de XGBoost ne le sont pas.
-- **Biais du survivant** : univers choisi aujourd'hui.
-- **Exécution idéalisée** : ouverture, coûts forfaitaires de 5 points de base.
-- **Contamination des LLM en backtest**, et dépêches historiques incomplètes.
-- Connecteur Alpaca (paper) présent mais **non testé**.
+- Aucun avantage de sélection, sur huit ans et cinquante valeurs.
+- Kelly suppose des probabilités fiables, or celles de XGBoost ne sont pas calibrées.
+- Biais du survivant : l'univers est choisi aujourd'hui, avec des valeurs qui ont bien tourné.
+- Exécution idéalisée : achat à l'ouverture, coûts forfaitaires de 5 points de base.
+- Contamination des LLM en backtest, et dépêches historiques incomplètes.
+- Le connecteur Alpaca (paper) existe mais n'a jamais été testé.
 
-## Suite prévue
+## La suite
 
-1. Exécuter le bras B avec les modèles cibles.
-2. Faire tourner le paper-trading plusieurs mois et publier la courbe, quelle qu'elle soit.
+1. Faire tourner le bras B avec les modèles cibles.
+2. Laisser le paper-trading tourner plusieurs mois et publier la courbe, quelle qu'elle soit.
 3. Lire tous les dépôts de l'univers et relancer `run_filings_study.py` à cette échelle.
 
 ---
