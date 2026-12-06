@@ -190,7 +190,7 @@ Quatre défauts trouvés en exécutant réellement le système, typiques de ce g
   modèle, le SDK levait l'erreur avant le code de relance. Le comportement restait sûr (veto par
   défaut), mais chaque réponse imparfaite était perdue au lieu d'être corrigée.
 
-La suite automatisée (134 tests, trois secondes, sans réseau ni LLM) couvre le verrou Pydantic, le
+La suite automatisée (138 tests, trois secondes, sans réseau ni LLM) couvre le verrou Pydantic, le
 critère de Kelly, l'absence de fuite temporelle, le moteur d'exécution, la chaîne de décision, les
 statistiques de l'expérience, le tableau de bord et la lecture des dépôts SEC. Les tests anti-fuite ont été vérifiés par
 mutation : une moyenne mobile centrée ou une purge retirée les font échouer.
