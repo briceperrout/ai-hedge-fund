@@ -277,6 +277,32 @@ tests/           suite pytest
   gestion n'est pas isolé et seuls les 80 000 premiers caractères sont lus.
 - Données de dark pools et de flux d'options collectées mais pas évaluées dans le modèle.
 
+## Passage au cloud : correspondance avec Azure
+
+Le projet tourne en local par choix (coût nul, données qui ne sortent pas de la machine). Rien
+n'est déployé sur Azure, mais l'architecture a été pensée pour que le passage soit surtout une
+affaire de configuration. Voici la correspondance envisagée, composant par composant :
+
+| Brique locale | Équivalent Azure | Ce qui change dans le code |
+|---|---|---|
+| Bull/Bear via Ollama (`ChatOllama`) | Déploiements Azure OpenAI dans Azure AI Foundry | Remplacer `analyst_llm()` par `AzureChatOpenAI` |
+| CRO via LM Studio (`ChatOpenAI` + `base_url`) | Azure OpenAI, sortie structurée `json_schema` | Déjà un client OpenAI : changer l'endpoint et l'authentification |
+| Graphe LangGraph (comité, autopsie) | Inchangé, ou Agent Service de Foundry pour l'orchestration | Aucun si LangGraph est conservé |
+| Qdrant (dépêches, journal d'expérience) | Azure AI Search (index vectoriel), ou Qdrant sur AKS | Couche d'accès dans `qdrant_setup.py` |
+| SQLite (prix, trades) | Azure Database for PostgreSQL, Blob Storage pour les exports | `db_connect()` |
+| `run_live.py --loop` à 16 h 30 | Container Apps Job planifié (cron), ou CronJob sur AKS | Lancer un seul cycle par exécution |
+| `.env` | Key Vault + identité managée | Plus aucune clé dans l'environnement |
+| `tests.yml` (GitHub Actions) | Même pipeline, plus build d'image vers Azure Container Registry | Ajout d'un `Dockerfile` |
+| Infrastructure | Bicep (un module par ressource) | Nouveau dossier `infra/` |
+
+Deux principes du projet se transposent tels quels à des agents métier en entreprise :
+
+- **Le LLM propose ou bloque, le code déterministe exécute.** Sortie validée par un schéma strict,
+  refus par défaut en cas d'erreur. C'est le garde-fou à poser dès qu'un agent touche à un processus
+  réel (paiement, commande, écriture dans un ERP).
+- **On mesure la valeur de l'agent contre un témoin.** Le bras C (veto aléatoire) répond à la question
+  « l'agent fait-il mieux que rien ? », que l'on devrait se poser avant de mettre un agent en production.
+
 ## Suite prévue
 
 1. Exécuter le bras B de l'expérience avec les modèles cibles.
